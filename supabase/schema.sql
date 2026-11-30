@@ -5,10 +5,13 @@ create extension if not exists pgcrypto;
 create table if not exists public.owners (
   id uuid primary key default gen_random_uuid(),
   name text not null,
+  whatsapp_number text not null default '',
   photo_url text,
   total_investment numeric(12,2) not null default 0,
   created_at timestamptz not null default now()
 );
+alter table public.owners add column if not exists whatsapp_number text not null default '';
+
 create table if not exists public.users (
   id uuid primary key default gen_random_uuid(),
   name text not null,
@@ -70,7 +73,7 @@ for each row execute function public.distribute_installment_profit();
 
 -- The frontend calls this RPC. It validates the deal, prevents duplicate approval,
 -- calculates profit from the deal markup, inserts/updates the month, and deducts pending
--- in one transaction. The trigger above then divides profit equally among all four owners.
+-- in one transaction. The trigger above divides profit equally among all owners in the database.
 create or replace function public.approve_installment(p_deal_id uuid, p_month_name text, p_amount numeric)
 returns jsonb language plpgsql security invoker set search_path = public as $$
 declare deal_row public.deals%rowtype; existing public.installments%rowtype; remaining numeric; profit numeric; saved public.installments%rowtype;
@@ -109,6 +112,19 @@ create policy "admin only deals" on public.deals for all using (lower(auth.jwt()
 create policy "admin only installments" on public.installments for all using (lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com')) with check (lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
 create policy "admin only owner profits" on public.owner_profits for all using (lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com')) with check (lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
 
-insert into public.owners(name, total_investment)
-select seed.name, 0 from (values ('Owner One'), ('Owner Two'), ('Owner Three'), ('Owner Four')) as seed(name)
-where not exists (select 1 from public.owners existing where existing.name = seed.name);
+
+-- Public read is required for the owner avatars shown in the private dashboard.
+insert into storage.buckets (id, name, public)
+values ('owner-photos', 'owner-photos', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "admin can upload owner photos" on storage.objects;
+drop policy if exists "admin can update owner photos" on storage.objects;
+drop policy if exists "admin can delete owner photos" on storage.objects;
+create policy "admin can upload owner photos" on storage.objects for insert to authenticated
+with check (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
+create policy "admin can update owner photos" on storage.objects for update to authenticated
+using (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'))
+with check (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
+create policy "admin can delete owner photos" on storage.objects for delete to authenticated
+using (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));

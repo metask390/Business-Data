@@ -1,1 +1,1 @@
-{"routes":[{"path":"/","title":"Dashboard"},{"path":"/users","title":"Users"},{"path":"/users/:id","title":"User details"},{"path":"/settings","title":"Settings"},{"path":"/login","title":"Admin login"}]}
+{"routes":[{"path":"/","title":"Dashboard"},{"path":"/users","title":"Users"},{"path":"/users/:id","title":"User details"},{"path":"/owners","title":"Owners"},{"path":"/settings","title":"Settings"},{"path":"/login","title":"Admin login"}]}

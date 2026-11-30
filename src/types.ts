@@ -1,4 +1,4 @@
-export type Owner = { id: string; name: string; initials: string; totalInvestment: number; profit: number; color: string }
+export type Owner = { id: string; name: string; phone: string; photoUrl: string | null; initials: string; totalInvestment: number; profit: number; color: string }
 export type User = { id: string; name: string; phone: string; trackingId: string; model: string; actualAmount: number; markup: number; totalPrice: number; advance: number; monthly: number; pending: number; startDate: string; paidMonths: number[] }
 export type Payment = { id: string; month: string; amount: number; date: string; profit: number; paid: boolean }
 
