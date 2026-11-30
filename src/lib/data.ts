@@ -1,0 +1,78 @@
+import { supabase } from './supabase'
+import { profitForPayment, type Owner, type Payment, type User } from '../types'
+
+export type Workspace = { users: User[]; owners: Owner[] }
+const colors = ['#79b75b','#e5a84d','#6f9bd4','#c47cb4']
+const initials = (name: string) => name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
+
+function requireClient() {
+  if (!supabase) throw new Error('Supabase is not configured. Add the VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY variables.')
+  return supabase
+}
+
+export async function loadWorkspace(): Promise<Workspace> {
+  const client = requireClient()
+  const [{ data: ownerRows, error: ownerError }, { data: userRows, error: userError }, { data: dealRows, error: dealError }, { data: profitRows, error: profitError }] = await Promise.all([
+    client.from('owners').select('id,name,photo_url,total_investment').order('created_at'),
+    client.from('users').select('id,name,whatsapp_number,tracking_id,photo_url,created_at').order('created_at', { ascending: false }),
+    client.from('deals').select('id,user_id,mobile_model,actual_amount,markup_percentage,total_price,advance_paid,monthly_installment,pending_amount,start_date'),
+    client.from('owner_profits').select('owner_id,profit_amount'),
+  ])
+  if (ownerError) throw ownerError
+  if (userError) throw userError
+  if (dealError) throw dealError
+  if (profitError) throw profitError
+  const deals = dealRows ?? []
+  const profitByOwner = new Map<string, number>()
+  ;(profitRows ?? []).forEach(row => profitByOwner.set(row.owner_id, (profitByOwner.get(row.owner_id) ?? 0) + Number(row.profit_amount ?? 0)))
+  const owners: Owner[] = (ownerRows ?? []).map((row, index) => ({ id: row.id, name: row.name, initials: initials(row.name), totalInvestment: Number(row.total_investment ?? 0), profit: profitByOwner.get(row.id) ?? 0, color: colors[index % colors.length] }))
+  const users: User[] = (userRows ?? []).map(row => {
+    const deal = deals.find(item => item.user_id === row.id)
+    return { id: row.id, name: row.name, phone: row.whatsapp_number, trackingId: row.tracking_id, model: deal?.mobile_model ?? 'No deal', actualAmount: Number(deal?.actual_amount ?? 0), markup: Number(deal?.markup_percentage ?? 0), totalPrice: Number(deal?.total_price ?? 0), advance: Number(deal?.advance_paid ?? 0), monthly: Number(deal?.monthly_installment ?? 0), pending: Number(deal?.pending_amount ?? 0), startDate: deal?.start_date ?? row.created_at, paidMonths: [] }
+  })
+  return { users, owners }
+}
+
+export async function loadPayments(userId: string): Promise<{ user: User; payments: Payment[] }> {
+  const client = requireClient()
+  const [{ data: userRow, error: userError }, { data: dealRow, error: dealError }] = await Promise.all([
+    client.from('users').select('id,name,whatsapp_number,tracking_id,photo_url,created_at').eq('id', userId).single(),
+    client.from('deals').select('id,user_id,mobile_model,actual_amount,markup_percentage,total_price,advance_paid,monthly_installment,pending_amount,start_date').eq('user_id', userId).single(),
+  ])
+  if (userError) throw userError
+  if (dealError) throw dealError
+  const { data: installmentRows, error: installmentError } = await client.from('installments').select('id,month_name,amount_paid,is_paid,payment_date,profit_generated').eq('deal_id', dealRow.id).order('payment_date')
+  if (installmentError) throw installmentError
+  const user: User = { id: userRow.id, name: userRow.name, phone: userRow.whatsapp_number, trackingId: userRow.tracking_id, model: dealRow.mobile_model, actualAmount: Number(dealRow.actual_amount), markup: Number(dealRow.markup_percentage), totalPrice: Number(dealRow.total_price), advance: Number(dealRow.advance_paid), monthly: Number(dealRow.monthly_installment), pending: Number(dealRow.pending_amount), startDate: dealRow.start_date, paidMonths: [] }
+  const currentRows = (installmentRows ?? []).filter(row => months.includes(row.month_name))
+  const saved = new Map(currentRows.map(row => [row.month_name, row]))
+  const currentPayments = months.map((month, index) => { const row = saved.get(month); return { id: row?.id ?? `${dealRow.id}-${index}`, month, amount: Number(row?.amount_paid ?? dealRow.monthly_installment), date: row?.payment_date ?? '', profit: Number(row?.profit_generated ?? profitForPayment(Number(dealRow.monthly_installment), Number(dealRow.markup_percentage))), paid: Boolean(row?.is_paid) } })
+  const historicalPayments = (installmentRows ?? []).filter(row => !months.includes(row.month_name)).map(row => ({ id: row.id, month: row.month_name, amount: Number(row.amount_paid), date: row.payment_date ?? '', profit: Number(row.profit_generated ?? 0), paid: Boolean(row.is_paid) }))
+  const payments = [...currentPayments, ...historicalPayments]
+  user.paidMonths = currentPayments.flatMap(payment => payment.paid ? [months.indexOf(payment.month)] : [])
+  return { user, payments }
+}
+
+export async function createUserWithDeal(input: Omit<User, 'id' | 'paidMonths'>): Promise<User> {
+  const client = requireClient()
+  const { data: userRow, error: userError } = await client.from('users').insert({ name: input.name, whatsapp_number: input.phone, tracking_id: input.trackingId }).select('id,name,whatsapp_number,tracking_id,created_at').single()
+  if (userError) throw userError
+  const { error: dealError } = await client.from('deals').insert({ user_id: userRow.id, mobile_model: input.model, actual_amount: input.actualAmount, markup_percentage: input.markup, total_price: input.totalPrice, advance_paid: input.advance, monthly_installment: input.monthly, pending_amount: input.pending, start_date: input.startDate })
+  if (dealError) { await client.from('users').delete().eq('id', userRow.id); throw dealError }
+  if (input.advance > 0) {
+    const { error: advanceError } = await client.from('installments').insert({ deal_id: (await client.from('deals').select('id').eq('user_id', userRow.id).single()).data?.id, month_name: `Advance ${input.startDate}`, amount_paid: input.advance, is_paid: true, payment_date: input.startDate, profit_generated: profitForPayment(input.advance, input.markup) })
+    if (advanceError) throw advanceError
+  }
+  return { ...input, id: userRow.id, paidMonths: [] }
+}
+
+export async function approveInstallment(userId: string, month: string, amount: number) {
+  const client = requireClient()
+  const { data: deal, error: dealError } = await client.from('deals').select('id').eq('user_id', userId).single()
+  if (dealError) throw dealError
+  const { data, error } = await client.rpc('approve_installment', { p_deal_id: deal.id, p_month_name: month, p_amount: amount })
+  if (error) throw error
+  return { pending: Number(data.pending_amount), profit: Number(data.profit_generated) }
+}
+
+const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
