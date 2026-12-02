@@ -12,7 +12,7 @@ npm run dev
 
 Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ADMIN_EMAIL` in `.env.local`. The configured allowlist is `sartajahmad693@gmail.com`. Create exactly one Supabase Auth user with that email; public signup is not implemented.
 
-Run the revised [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It is idempotent for the tables and policies, adds owner/user WhatsApp-photo support, creates the `owner-photos` and `user-photos` Storage buckets, and creates the `approve_installment` RPC. If you ran an older version of the SQL before this review, run this revised file again so the owner column, Storage policies, RPC, and policy updates are installed.
+Run the complete one-shot script [`supabase/complete_setup.sql`](supabase/complete_setup.sql) in the Supabase SQL Editor. It is idempotent for the tables and policies, adds owner/user WhatsApp-photo support, creates the `owner-photos` and `user-photos` Storage buckets, and creates the `approve_installment` RPC. The source schema is also maintained at [`supabase/schema.sql`](supabase/schema.sql).
 
 ## Live data behavior
 
