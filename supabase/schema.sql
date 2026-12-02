@@ -118,6 +118,10 @@ insert into storage.buckets (id, name, public)
 values ('owner-photos', 'owner-photos', true)
 on conflict (id) do update set public = true;
 
+insert into storage.buckets (id, name, public)
+values ('user-photos', 'user-photos', true)
+on conflict (id) do update set public = true;
+
 drop policy if exists "admin can upload owner photos" on storage.objects;
 drop policy if exists "admin can update owner photos" on storage.objects;
 drop policy if exists "admin can delete owner photos" on storage.objects;
@@ -128,3 +132,14 @@ using (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sar
 with check (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
 create policy "admin can delete owner photos" on storage.objects for delete to authenticated
 using (bucket_id = 'owner-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
+
+drop policy if exists "admin can upload user photos" on storage.objects;
+drop policy if exists "admin can update user photos" on storage.objects;
+drop policy if exists "admin can delete user photos" on storage.objects;
+create policy "admin can upload user photos" on storage.objects for insert to authenticated
+with check (bucket_id = 'user-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
+create policy "admin can update user photos" on storage.objects for update to authenticated
+using (bucket_id = 'user-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'))
+with check (bucket_id = 'user-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));
+create policy "admin can delete user photos" on storage.objects for delete to authenticated
+using (bucket_id = 'user-photos' and lower(auth.jwt() ->> 'email') = lower('sartajahmad693@gmail.com'));

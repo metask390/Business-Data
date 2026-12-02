@@ -12,13 +12,13 @@ npm run dev
 
 Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ADMIN_EMAIL` in `.env.local`. The configured allowlist is `sartajahmad693@gmail.com`. Create exactly one Supabase Auth user with that email; public signup is not implemented.
 
-Run the revised [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It is idempotent for the tables and policies, adds owner WhatsApp/photo support, creates the `owner-photos` Storage bucket, and creates the `approve_installment` RPC. If you ran an older version of the SQL before this review, run this revised file again so the owner column, Storage policies, RPC, and policy updates are installed.
+Run the revised [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. It is idempotent for the tables and policies, adds owner/user WhatsApp-photo support, creates the `owner-photos` and `user-photos` Storage buckets, and creates the `approve_installment` RPC. If you ran an older version of the SQL before this review, run this revised file again so the owner column, Storage policies, RPC, and policy updates are installed.
 
 ## Live data behavior
 
 When Supabase environment variables are present, the app loads owners, users, deals, installments, and owner profits from Supabase. There is no seeded or mock owner/user data. The Owners page can add, edit, delete, and photo-upload owner records. Creating a user inserts the user and deal and records an advance payment when one is entered. Approving a monthly installment calls `approve_installment`, which locks the deal, rejects duplicate or over-limit payments, calculates the deal's own markup profit, deducts the pending amount, and records the payment in one transaction. The database trigger then divides the generated profit equally among the owners currently stored in Supabase.
 
-Supabase is required for production data, authentication, owner management, and storage. If the environment variables are absent, the app does not connect to a database and must not be used as a production workspace.
+The dashboard supports year-based installment keys such as `2027 Jan`; the User Detail page can add a new year without changing the deal or profit rules. Supabase is required for production data, authentication, owner management, and storage. If the environment variables are absent, the app does not connect to a database and must not be used as a production workspace.
 
 ## Vercel
 
