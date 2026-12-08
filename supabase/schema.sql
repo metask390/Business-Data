@@ -1,4 +1,4 @@
--- Business Data Supabase schema. Run in the Supabase SQL Editor.
+-- LedgerPro Supabase schema. Run in the Supabase SQL Editor.
 -- Create exactly one Auth user manually, with email sartajahmad693@gmail.com.
 create extension if not exists pgcrypto;
 

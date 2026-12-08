@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { profitForPayment, type Owner, type Payment, type User } from '../types'
 
 export type Workspace = { users: User[]; owners: Owner[] }
-const colors = ['#79b75b','#e5a84d','#6f9bd4','#c47cb4']
+const colors = ['#ef4444','#f97316','#dc2626','#b91c1c']
 const initials = (name: string) => name.split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase()
 const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 

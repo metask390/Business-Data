@@ -1,4 +1,4 @@
-# Business Data Admin
+# LedgerPro Admin
 
 Private, single-admin React dashboard for a mobile installment business. The interface covers owner capital/profit visibility, user and deal records, monthly installment approvals, payment history, and WhatsApp reminders.
 
